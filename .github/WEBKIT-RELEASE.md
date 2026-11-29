@@ -17,13 +17,14 @@ points resolve the tag once and check out that exact commit for every build.
 BUILD-INFO metadata records the tagged commit, including manual runs. Use a new
 tag for each release; publication intentionally fails if the release exists.
 
-The macOS and Linux builds save compiler caches before packaging, including
-partial results after a compile failure. Each target and architecture has a
-separate cache. The build logs report ccache statistics or Xcode cache hits.
-GitHub scopes caches to the workflow ref. To seed a cache that future tag
-builds can read, select the default branch in **Run workflow** and supply the
-release tag as the input. This runs the normal release, including publication.
-Tag-push runs can also reuse caches from earlier attempts on the same tag.
+Each macOS and Linux build automatically restores the latest compatible
+compiler snapshot from this repository's release workflow, including snapshots
+from other release tags. JavaScriptCore and WebKit each use a separate cache
+per platform, architecture and toolchain family. If a snapshot is unavailable,
+the job starts cold. After compilation, the job uploads its updated snapshot
+as a workflow artifact with 14-day retention, including partial results after
+a compiler error. The restore step links to the source run. The build logs
+report ccache statistics or Xcode cache hits.
 
 ## Assets
 
@@ -76,11 +77,18 @@ not arbitrary relocation or compatibility with older Ubuntu versions.
 
 ## Build and verification
 
-The macOS jobs select Xcode 27.2 on GitHub's `xcode-27` arm64 image. Full WebKit
-uses a sparse checkout, two compiler jobs, no debug symbols and the
-`Everything up to WebKit` scheme. The job allows six hours and uploads its build
-log on failure. Runner time, memory and disk capacity must be confirmed by the
-first complete GitHub run.
+The macOS builds use NoMac's `nomac-cache` runners with Xcode 27.2. Enable
+NoMac CI for this repository before triggering a release. When the repository
+disk is attached, each build keeps its compiler cache in DerivedData and skips
+the snapshot download if the latest artifact is already present. Tag builds
+and concurrent builds can still share compiled objects through the workflow
+artifacts. NoMac commits disk updates from successful default-branch jobs.
+[NoMac CI runner and cache setup](https://nomac.app/docs/ci)
+
+Both macOS builds use sparse checkouts and put their build products on the VM's
+temporary storage. Full WebKit uses two compiler jobs on the 8 GB runner and
+the `Everything up to WebKit` scheme. The extracted SDKs are also tested on a
+fresh `nomac` runner, where the workflow checks that the host is macOS 26 arm64.
 
 JSC builds execute the shell and compile a C API consumer against each SDK.
 The WebKit job extracts its archive, hides the original build products, then
@@ -97,7 +105,7 @@ python3 -m pytest Tools/Scripts/test_package_webkit_sdk.py -q
 python3 Tools/Scripts/test-webkit-sdk.py /path/to/extracted/WebKit-sdk
 ```
 
-Packaging scripts require Python 3.11+. The workflow installs it explicitly.
+Packaging scripts require Python 3.11+. The NoMac jobs use the image's Python.
 The browser consumer requires macOS, Xcode and a compatible built SDK. A local
 packaging smoke test using older engine binaries does not validate a fresh
 Safari 27.2 build; that still requires the complete build and runtime checks.

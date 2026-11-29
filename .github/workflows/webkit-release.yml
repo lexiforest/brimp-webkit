@@ -12,6 +12,7 @@ on:
         type: string
 
 permissions:
+  actions: read
   contents: read
 
 env:
@@ -85,10 +86,16 @@ jobs:
             arch: x64
             build_dir: WebKitBuild/Release
           - name: arm64-macos
-            runner: xcode-27
+            runner: nomac-cache
             os: macos
             arch: arm64
-            build_dir: WebKitBuild/JSCOnly/Release
+            build_dir: /private/tmp/WebKitBuild/JSCOnly/Release
+            sparse_checkout: |
+              .github
+              Configurations
+              Source
+              Tools
+              WebKitLibraries
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 180
 
@@ -98,30 +105,116 @@ jobs:
         with:
           ref: ${{ needs.validate.outputs.commit }}
           persist-credentials: false
+          sparse-checkout: ${{ matrix.sparse_checkout }}
 
       - name: Select Linux JSC cache
         if: matrix.os == 'linux'
         run: echo "CACHE_PREFIX=v1-jsc-${{ matrix.name }}-manylinux2.28" >> "$GITHUB_ENV"
 
+      - &prepare-mac-cache
+        name: Prepare NoMac compiler cache
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          version=$(xcodebuild -version)
+          echo "$version"
+          [[ "$version" =~ ^Xcode\ 27\.2([.[:space:]]|$) ]]
+          xcode_build=$(awk '/^Build version / {print $3}' <<< "$version")
+          # Keep the existing artifact names across the runner migration.
+          if [[ "$GITHUB_JOB" == webkit ]]; then
+            prefix="v1-webkit-macos-arm64-$xcode_build"
+          else
+            prefix="v1-jsc-arm64-macos-$xcode_build"
+          fi
+          echo "CACHE_PREFIX=$prefix" >> "$GITHUB_ENV"
+          if [[ "${NOMAC_BUILD_CACHE:-0}" == 1 ]]; then
+            cache="$HOME/Library/Developer/Xcode/DerivedData/brimp-webkit/$prefix"
+            if [[ -d "$cache" && -s "$cache.artifact-id" ]]; then
+              echo "LOCAL_CACHE_ARTIFACT_ID=$(cat "$cache.artifact-id")" >> "$GITHUB_ENV"
+            fi
+            mkdir -p "$cache"
+            ln -s "$cache" .ci-compiler-cache
+            echo "NATIVE_COMPILER_CACHE=$cache" >> "$GITHUB_ENV"
+          fi
+
       - name: Install macOS dependencies
         if: matrix.os == 'macos'
+        env: &brew-env
+          HOMEBREW_NO_AUTO_UPDATE: '1'
+          HOMEBREW_NO_INSTALL_UPGRADE: '1'
         run: |
-          sudo xcode-select --switch /Applications/Xcode_27.2.app
-          xcodebuild -version
-          echo "CACHE_PREFIX=v1-jsc-${{ matrix.name }}-$(xcodebuild -version | awk '/Build version/ {print $3}')" >> "$GITHUB_ENV"
-          brew install ccache icu4c ninja
+          brew install ccache cmake icu4c ninja pkgconf zstd
+
+      - &find-compiler-cache
+        name: Find latest shared compiler cache
+        if: runner.os != 'Windows'
+        id: compiler-cache
+        continue-on-error: true
+        uses: actions/github-script@v8
+        with:
+          script: |
+            const name = `compiler-cache-${process.env.CACHE_PREFIX}`;
+            const pages = github.paginate.iterator(github.rest.actions.listArtifactsForRepo, {
+              ...context.repo, name, per_page: 100
+            });
+            for await (const { data: artifacts } of pages) {
+              for (const artifact of artifacts) {
+                const source = artifact.workflow_run;
+                if (artifact.name !== name || artifact.expired || !source || source.head_repository_id !== context.payload.repository.id)
+                  continue;
+                const { data: run } = await github.rest.actions.getWorkflowRun({
+                  ...context.repo, run_id: source.id
+                });
+                if (run.path !== '.github/workflows/webkit-release.yml' ||
+                    !(run.event === 'workflow_dispatch' || (run.event === 'push' && run.head_branch?.startsWith('webkit-v-'))))
+                  continue;
+                if (String(artifact.id) === process.env.LOCAL_CACHE_ARTIFACT_ID) {
+                  core.info(`Using local NoMac cache from ${run.html_url}`);
+                  return;
+                }
+                core.info(`Restoring ${name} from ${run.html_url} (${run.head_sha})`);
+                core.setOutput('artifact-id', artifact.id);
+                core.setOutput('run-id', run.id);
+                return;
+              }
+            }
+            core.info(`No shared snapshot available for ${name}.`);
+
+      - &download-compiler-cache
+        name: Download shared compiler cache
+        id: download-cache
+        if: steps.compiler-cache.outputs.artifact-id != ''
+        continue-on-error: true
+        uses: actions/download-artifact@v8
+        with:
+          artifact-ids: ${{ steps.compiler-cache.outputs.artifact-id }}
+          run-id: ${{ steps.compiler-cache.outputs.run-id }}
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}
+          merge-multiple: true
 
       - &restore-compiler-cache
         name: Restore compiler cache
-        if: runner.os != 'Windows'
-        id: compiler-cache
-        uses: actions/cache/restore@v5
-        with:
-          path: .ci-compiler-cache
-          key: ${{ env.CACHE_PREFIX }}-${{ env.RELEASE_COMMIT }}
-          restore-keys: |
-            ${{ env.CACHE_PREFIX }}-${{ env.RELEASE_COMMIT }}-partial-
-            ${{ env.CACHE_PREFIX }}-
+        if: steps.download-cache.outcome == 'success'
+        continue-on-error: true
+        shell: bash
+        env:
+          SOURCE_ARTIFACT_ID: ${{ steps.compiler-cache.outputs.artifact-id }}
+        run: |
+          archive="$RUNNER_TEMP/compiler-cache-$CACHE_PREFIX.tar.zst"
+          cache=${NATIVE_COMPILER_CACHE:-"$GITHUB_WORKSPACE/.ci-compiler-cache"}
+          staging=$(mktemp -d "$cache.restore.XXXXXX")
+          trap 'rm -rf "$staging"; rm -f "$archive"' EXIT
+          mkdir "$staging/incoming"
+          zstd -dc "$archive" | tar -xf - -C "$staging/incoming"
+          if [[ -d "$cache" ]]; then mv "$cache" "$staging/previous"; fi
+          if ! mv "$staging/incoming" "$cache"; then
+            if [[ -d "$staging/previous" ]]; then mv "$staging/previous" "$cache"; fi
+            exit 1
+          fi
+          if [[ -n "${NATIVE_COMPILER_CACHE:-}" ]]; then
+            echo "$SOURCE_ARTIFACT_ID" > "$cache.artifact-id"
+          fi
 
       - name: Build on manylinux 2.28
         if: matrix.os == 'linux'
@@ -164,19 +257,45 @@ jobs:
             "-DCMAKE_PREFIX_PATH=$icu_prefix"
           cmake --build "${{ matrix.build_dir }}" \
             --target jsc \
-            --parallel
+            --parallel 2
 
-      # Keep partial compilations available for retries. A failed attempt uses a
-      # separate key so it cannot occupy the completed commit's immutable entry.
+      - &pack-compiler-cache
+        name: Archive compiled objects
+        id: pack-cache
+        if: ${{ !cancelled() && runner.os != 'Windows' && steps.compiler-cache.outcome != 'skipped' }}
+        continue-on-error: true
+        shell: bash
+        run: |
+          if [[ -d .ci-compiler-cache ]]; then
+            archive="$RUNNER_TEMP/compiler-cache-$CACHE_PREFIX.tar.zst"
+            tar -C .ci-compiler-cache -cf - . | zstd -T0 -1 -f -o "$archive"
+            echo "archive=$archive" >> "$GITHUB_OUTPUT"
+          fi
+
       - &save-compiler-cache
-        name: Save compiler cache
-        if: >-
-          !cancelled() && steps.compiler-cache.outputs.cache-primary-key != '' &&
-          steps.compiler-cache.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v5
+        name: Save shared compiler cache
+        id: save-cache
+        if: ${{ !cancelled() && steps.pack-cache.outputs.archive != '' }}
+        continue-on-error: true
+        uses: actions/upload-artifact@v7
         with:
-          path: .ci-compiler-cache
-          key: ${{ steps.compiler-cache.outputs.cache-primary-key }}${{ job.status == 'failure' && format('-partial-{0}-{1}', github.run_id, github.run_attempt) || '' }}
+          name: compiler-cache-${{ env.CACHE_PREFIX }}
+          path: ${{ steps.pack-cache.outputs.archive }}
+          compression-level: 0
+          overwrite: true
+          retention-days: 14
+
+      - &remove-cache-archive
+        name: Free snapshot archive space before packaging
+        if: ${{ !cancelled() && env.CACHE_PREFIX != '' }}
+        shell: bash
+        env:
+          SAVED_ARTIFACT_ID: ${{ steps.save-cache.outputs.artifact-id }}
+        run: |
+          rm -f "$RUNNER_TEMP/compiler-cache-$CACHE_PREFIX.tar.zst"
+          if [[ -n "${NATIVE_COMPILER_CACHE:-}" && -n "$SAVED_ARTIFACT_ID" ]]; then
+            echo "$SAVED_ARTIFACT_ID" > "$NATIVE_COMPILER_CACHE.artifact-id"
+          fi
 
       - name: Configure and build on Windows
         if: matrix.os == 'windows'
@@ -355,9 +474,10 @@ jobs:
   webkit:
     name: WebKit macOS arm64
     needs: validate
-    runs-on: xcode-27
+    runs-on: nomac-cache
     timeout-minutes: 360
     env:
+      WEBKIT_OUTPUTDIR: /private/tmp/WebKitBuild
       RELEASE_COMMIT: ${{ needs.validate.outputs.commit }}
       RELEASE_VERSION: ${{ needs.validate.outputs.version }}
     steps:
@@ -374,27 +494,26 @@ jobs:
             Tools
             WebKit.xcworkspace
             WebKitLibraries
-      - name: Set up Python
-        uses: actions/setup-python@v6
-        with:
-          python-version: "3.11"
-      - name: Select Xcode and install Metal tools
+      - *prepare-mac-cache
+      - name: Prepare WebKit build tools
+        env: *brew-env
         run: |
-          sudo xcode-select --switch /Applications/Xcode_27.2.app
-          xcodebuild -version
-          echo "CACHE_PREFIX=v1-webkit-macos-arm64-$(xcodebuild -version | awk '/Build version/ {print $3}')" >> "$GITHUB_ENV"
-          xcodebuild -downloadComponent MetalToolchain
-          df -h .
+          brew install cmake ninja zstd
+          xcrun --sdk macosx metal --version >/dev/null 2>&1 || xcodebuild -downloadComponent MetalToolchain
+          df -h . /private/tmp
       - name: Check macOS API availability
         run: |
-          python3 -m pip install pytest
-          python3 -m pytest Tools/Scripts/test_macos_availability.py -q
+          python3 -m venv "$RUNNER_TEMP/webkit-tests"
+          "$RUNNER_TEMP/webkit-tests/bin/python" -m pip install pytest
+          "$RUNNER_TEMP/webkit-tests/bin/python" -m pytest Tools/Scripts/test_macos_availability.py -q
+      - *find-compiler-cache
+      - *download-compiler-cache
       - *restore-compiler-cache
       - name: Build frameworks and browser subprocesses
         shell: bash
         run: |
           set -o pipefail
-          # Limit parallel compilation on the standard arm64 runner.
+          # Limit parallel compilation on the 8 GB NoMac runner.
           # Exclude debug symbols and unrelated browser test tools.
           Tools/Scripts/build-webkit --release \
             '--only=Everything up to WebKit' -jobs 2 \
@@ -405,13 +524,15 @@ jobs:
             COMPILATION_CACHE_LIMIT_SIZE=3G \
             COMPILATION_CACHE_ENABLE_DIAGNOSTIC_REMARKS=YES \
             2>&1 | tee "$RUNNER_TEMP/webkit-build.log"
+      - *pack-compiler-cache
       - *save-compiler-cache
+      - *remove-cache-archive
       - name: Package WebKit SDK
         shell: bash
         run: |
           package="webkit-v$RELEASE_VERSION.arm64-macos"
           python3 Tools/Scripts/package-webkit-sdk.py \
-            --build-dir WebKitBuild/Release \
+            --build-dir "$WEBKIT_OUTPUTDIR/Release" \
             --output-dir "$RUNNER_TEMP/$package" \
             --tag "$RELEASE_TAG" --commit "$RELEASE_COMMIT"
           tar -C "$RUNNER_TEMP" -czf "$package.tar.gz" "$package"
@@ -422,7 +543,7 @@ jobs:
           extracted="$RUNNER_TEMP/extracted-sdk"
           mkdir -p "$extracted"
           tar -xzf "$package.tar.gz" -C "$extracted"
-          products="$GITHUB_WORKSPACE/WebKitBuild/Release"
+          products="$WEBKIT_OUTPUTDIR/Release"
           mv "$products" "$products.hidden"
           trap 'mv "$products.hidden" "$products"' EXIT
           python3 Tools/Scripts/test-webkit-sdk.py "$extracted/$package"
@@ -490,6 +611,8 @@ jobs:
           # Bubblewrap policy; WebKit's process sandbox remains enabled.
           sudo apparmor_parser -r /usr/share/apparmor/extra-profiles/bwrap-userns-restrict
           bwrap --unshare-user --unshare-pid --ro-bind / / --proc /proc true
+      - *find-compiler-cache
+      - *download-compiler-cache
       - *restore-compiler-cache
       - name: Build curl-impersonate and WebKitGTK
         shell: bash
@@ -504,7 +627,9 @@ jobs:
           trap 'ccache --show-stats' EXIT
           bash Tools/Scripts/linux-webkit/build.sh "$GITHUB_WORKSPACE" /opt/brimp \
             2>&1 | tee "$RUNNER_TEMP/webkit-linux-build.log"
+      - *pack-compiler-cache
       - *save-compiler-cache
+      - *remove-cache-archive
       - name: Package Linux SDK
         shell: bash
         run: |
@@ -554,7 +679,7 @@ jobs:
   macos26:
     name: Verify WebKit and JSC on macOS 26
     needs: [validate, build, webkit]
-    runs-on: macos-26
+    runs-on: nomac
     env:
       RELEASE_VERSION: ${{ needs.validate.outputs.version }}
     steps:
@@ -565,9 +690,11 @@ jobs:
           sparse-checkout: |
             .github
             Tools/Scripts
-      - uses: actions/setup-python@v6
-        with:
-          python-version: '3.11'
+      - name: Verify minimum OS test host
+        run: |
+          version=$(sw_vers -productVersion)
+          echo "Testing on macOS $version ($(uname -m))"
+          [[ "$version" == 26.* && "$(uname -m)" == arm64 ]]
       - uses: actions/download-artifact@v8
         with:
           name: javascriptcore-arm64-macos
@@ -595,6 +722,7 @@ jobs:
       - name: Download packaged builds
         uses: actions/download-artifact@v8
         with:
+          pattern: '{javascriptcore-*,webkit-*}'
           path: dist
           merge-multiple: true
 
