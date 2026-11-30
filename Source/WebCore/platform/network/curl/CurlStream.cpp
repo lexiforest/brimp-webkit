@@ -38,7 +38,7 @@ namespace WebCore {
 WTF_MAKE_TZONE_ALLOCATED_IMPL(CurlStream);
 
 CurlStream::CurlStream(CurlStreamScheduler& scheduler, CurlStreamID streamID, URL&& url, ServerTrustEvaluation serverTrustEvaluation, LocalhostAlias localhostAlias
-#if PLATFORM(GTK)
+#if USE(GLIB)
     , GRefPtr<GProxyResolver> proxyResolver
 #endif
 )
@@ -51,7 +51,7 @@ CurlStream::CurlStream(CurlStreamScheduler& scheduler, CurlStreamID streamID, UR
 
     url.setProtocol(url.protocolIs("wss"_s) ? "https"_s : "http"_s);
     m_curlHandle->setURL(WTF::move(url), localhostAlias);
-#if PLATFORM(GTK)
+#if USE(GLIB)
     if (!m_curlHandle->applyProxyResolver(proxyResolver.get())) {
         notifyFailure(CURLE_COULDNT_RESOLVE_PROXY);
         return;

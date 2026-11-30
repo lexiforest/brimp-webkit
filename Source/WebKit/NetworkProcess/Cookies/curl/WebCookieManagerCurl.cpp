@@ -27,7 +27,7 @@
 #include "WebCookieManager.h"
 
 #include "NetworkProcess.h"
-#if PLATFORM(GTK)
+#if USE(GLIB)
 #include "NetworkSessionCurl.h"
 #include "SoupCookiePersistentStorageType.h"
 #include <WebCore/CookieJarDB.h>
@@ -63,7 +63,7 @@ void WebCookieManager::platformSetHTTPCookieAcceptPolicy(PAL::SessionID sessionI
     completionHandler();
 }
 
-#if PLATFORM(GTK)
+#if USE(GLIB)
 void WebCookieManager::setCookiePersistentStorage(PAL::SessionID id, const String& path, SoupCookiePersistentStorageType type)
 {
     if (auto* session = protect(m_process)->networkSession(id))

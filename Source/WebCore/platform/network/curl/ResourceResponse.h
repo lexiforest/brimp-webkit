@@ -29,7 +29,7 @@
 #include <WebCore/HTTPStatusCodes.h>
 #include <WebCore/ResourceResponseBase.h>
 
-#if PLATFORM(GTK)
+#if USE(GLIB)
 #include <libsoup/soup.h>
 #endif
 
@@ -62,7 +62,7 @@ public:
     bool isUnauthorized() const { return httpStatusCode() == httpStatus401Unauthorized; }
     bool isProxyAuthenticationRequired() const { return httpStatusCode() == httpStatus407ProxyAuthenticationRequired; }
 
-#if PLATFORM(GTK)
+#if USE(GLIB)
     WEBCORE_EXPORT void updateFromSoupMessageHeaders(SoupMessageHeaders*);
     WEBCORE_EXPORT void updateSoupMessageHeaders(SoupMessageHeaders*) const;
 #endif

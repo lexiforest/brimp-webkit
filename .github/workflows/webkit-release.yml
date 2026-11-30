@@ -563,15 +563,26 @@ jobs:
           if-no-files-found: ignore
 
   webkit-linux:
-    name: WebKit Linux x64 (Ubuntu 24.04)
+    name: WebKit ${{ matrix.port }} Linux x64 (Ubuntu 24.04)
     needs: validate
     runs-on: ubuntu-24.04
     timeout-minutes: 360
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - port: gtk
+            engine: webkit-curl
+            archive: webkit
+          - port: wpe
+            engine: webkit-wpe-curl
+            archive: webkit-wpe
     env:
+      BRIMP_WEBKIT_PORT: ${{ matrix.port }}
       RELEASE_COMMIT: ${{ needs.validate.outputs.commit }}
       RELEASE_VERSION: ${{ needs.validate.outputs.version }}
       BRIMP_BUILD_JOBS: "4"
-      CACHE_PREFIX: v1-webkit-ubuntu24.04-x64-clang18
+      CACHE_PREFIX: v1-webkit-${{ matrix.port }}-ubuntu24.04-x64-clang18
       CCACHE_MAXSIZE: 3G
       CCACHE_COMPILERCHECK: content
     steps:
@@ -614,7 +625,7 @@ jobs:
       - *find-compiler-cache
       - *download-compiler-cache
       - *restore-compiler-cache
-      - name: Build curl-impersonate and WebKitGTK
+      - name: Build curl-impersonate and WebKit
         shell: bash
         env:
           CCACHE_DIR: ${{ github.workspace }}/.ci-compiler-cache
@@ -633,9 +644,9 @@ jobs:
       - name: Package Linux SDK
         shell: bash
         run: |
-          package="webkit-v$RELEASE_VERSION.x86_64-linux-gnu"
+          package="${{ matrix.archive }}-v$RELEASE_VERSION.x86_64-linux-gnu"
           python3 Tools/Scripts/package-webkit-sdk.py \
-            --platform linux --build-dir /opt/brimp/sdk/webkit-curl \
+            --platform linux --port "${{ matrix.port }}" --build-dir /opt/brimp/sdk/${{ matrix.engine }} \
             --output-dir "$RUNNER_TEMP/$package" \
             --curl-build-dir /opt/brimp/build/curl \
             --curl-source-dir /opt/brimp/src/curl-impersonate \
@@ -645,9 +656,9 @@ jobs:
         shell: bash
         run: |
           set -o pipefail
-          package="webkit-v$RELEASE_VERSION.x86_64-linux-gnu"
-          sdk=/opt/brimp/sdk/webkit-curl
-          products=/opt/brimp/build/webkit-curl
+          package="${{ matrix.archive }}-v$RELEASE_VERSION.x86_64-linux-gnu"
+          sdk=/opt/brimp/sdk/${{ matrix.engine }}
+          products=/opt/brimp/build/${{ matrix.engine }}
           mv "$sdk" "$sdk.hidden"
           mv "$products" "$products.hidden"
           relocated="$RUNNER_TEMP/relocated-webkit"
@@ -662,15 +673,15 @@ jobs:
       - name: Upload Linux WebKit archive
         uses: actions/upload-artifact@v7
         with:
-          name: webkit-x86_64-linux-gnu
-          path: webkit-v${{ env.RELEASE_VERSION }}.x86_64-linux-gnu.tar.gz
+          name: ${{ matrix.archive }}-x86_64-linux-gnu
+          path: ${{ matrix.archive }}-v${{ env.RELEASE_VERSION }}.x86_64-linux-gnu.tar.gz
           if-no-files-found: error
           compression-level: 0
       - name: Upload Linux build and test logs
         if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: webkit-x86_64-linux-gnu-logs
+          name: ${{ matrix.archive }}-x86_64-linux-gnu-logs
           path: |
             ${{ runner.temp }}/webkit-linux-build.log
             ${{ runner.temp }}/webkit-linux-tests.log
@@ -729,7 +740,7 @@ jobs:
       - name: Create checksums
         working-directory: dist
         run: |
-          test "$(find . -maxdepth 1 -name '*.tar.gz' | wc -l)" -eq 7
+          test "$(find . -maxdepth 1 -name '*.tar.gz' | wc -l)" -eq 8
           sha256sum ./*.tar.gz > SHA256SUMS
 
       - name: Create release and upload assets

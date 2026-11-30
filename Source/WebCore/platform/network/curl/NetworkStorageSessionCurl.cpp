@@ -43,7 +43,7 @@
 
 namespace WebCore {
 
-#if !PLATFORM(GTK)
+#if !USE(GLIB)
 static String defaultCookieJarPath()
 {
     static constexpr auto defaultFileName = "cookie.jar.db"_s;
@@ -93,7 +93,7 @@ static std::pair<String, bool> cookiesForSession(const NetworkStorageSession& se
 NetworkStorageSession::NetworkStorageSession(PAL::SessionID sessionID, const String& alternativeServicesDirectory)
     : m_sessionID(sessionID)
     // :memory: creates in-memory database, see https://www.sqlite.org/inmemorydb.html
-#if PLATFORM(GTK)
+#if USE(GLIB)
     // GTK enables persistence explicitly on the owning network session.
     , m_cookieDatabase(makeUniqueRef<CookieJarDB>(":memory:"_s))
 #else

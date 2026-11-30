@@ -34,7 +34,7 @@
 #include <WebCore/CookieJarDB.h>
 #include <WebCore/CurlContext.h>
 #include <WebCore/NetworkStorageSession.h>
-#if PLATFORM(GTK)
+#if USE(GLIB)
 #include <WebCore/WebKitAutoconfigProxyResolver.h>
 #endif
 
@@ -45,7 +45,7 @@ using namespace WebCore;
 NetworkSessionCurl::NetworkSessionCurl(NetworkProcess& networkProcess, const NetworkSessionCreationParameters& parameters)
     : NetworkSession(networkProcess, parameters)
 {
-#if PLATFORM(GTK)
+#if USE(GLIB)
     setIgnoreTLSErrors(parameters.ignoreTLSErrors);
     setProxySettings(parameters.proxySettings);
     if (!parameters.cookiePersistentStoragePath.isEmpty())
@@ -84,7 +84,7 @@ void NetworkSessionCurl::didReceiveChallenge(WebSocketTask& webSocketTask, WebCo
     protect(networkProcess().authenticationManager())->didReceiveAuthenticationChallenge(sessionID(), webSocketTask.webPageProxyID(), !webSocketTask.topOrigin().isNull() ? &webSocketTask.topOrigin() : nullptr, challenge, NegotiatedLegacyTLS::No, WTF::move(challengeCompletionHandler));
 }
 
-#if PLATFORM(GTK)
+#if USE(GLIB)
 void NetworkSessionCurl::setProxySettings(const SoupNetworkProxySettings& settings)
 {
     if (settings.mode == SoupNetworkProxySettings::Mode::Default) {

@@ -57,20 +57,20 @@ public:
     };
 
     static std::unique_ptr<CurlStream> create(CurlStreamScheduler& scheduler, CurlStreamID streamID, URL&& url, ServerTrustEvaluation serverTrustEvaluation, LocalhostAlias localhostAlias
-#if PLATFORM(GTK)
+#if USE(GLIB)
     , GRefPtr<GProxyResolver> proxyResolver
 #endif
 )
     {
         return makeUnique<CurlStream>(scheduler, streamID, WTF::move(url), serverTrustEvaluation, localhostAlias
-#if PLATFORM(GTK)
+#if USE(GLIB)
             , WTF::move(proxyResolver)
 #endif
         );
     }
 
     CurlStream(CurlStreamScheduler&, CurlStreamID, URL&&, ServerTrustEvaluation, LocalhostAlias
-#if PLATFORM(GTK)
+#if USE(GLIB)
         , GRefPtr<GProxyResolver>
 #endif
     );

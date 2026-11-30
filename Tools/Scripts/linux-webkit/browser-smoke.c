@@ -2,7 +2,12 @@
 #include <dlfcn.h>
 #include <stdio.h>
 #include <stdlib.h>
+#ifdef BRIMP_WPE
+#include <wpe/webkit.h>
+#include <wpe/headless/wpe-headless.h>
+#else
 #include <webkit/webkit.h>
+#endif
 
 static GMainLoop *loop;
 static char *script;
@@ -115,7 +120,18 @@ int main(int argc, char **argv)
     }
     if (!g_file_get_contents(argv[2], &script, NULL, NULL))
         return 2;
+#ifdef BRIMP_WPE
+    WPEDisplay *display = wpe_display_headless_new();
+    GError *error = NULL;
+    if (!wpe_display_connect(display, &error)) {
+        fprintf(stderr, "Headless display: %s\n", error->message);
+        g_error_free(error);
+        g_object_unref(display);
+        return 2;
+    }
+#else
     gtk_init();
+#endif
     loop = g_main_loop_new(NULL, FALSE);
     WebKitNetworkSession *session;
     const char *storage = g_getenv("BRIMP_TEST_STORAGE_DIR");
@@ -141,12 +157,22 @@ int main(int argc, char **argv)
     const char *runtime_root = g_getenv("WEBKIT_RUNTIME_ROOT");
     if (runtime_root)
         webkit_web_context_add_path_to_sandbox(context, runtime_root, TRUE);
-    GtkWidget *view = g_object_new(WEBKIT_TYPE_WEB_VIEW, "web-context", context, "network-session", session, NULL);
+    WebKitWebView *view = g_object_new(WEBKIT_TYPE_WEB_VIEW, "web-context", context, "network-session", session,
+#ifdef BRIMP_WPE
+        "display", display,
+#endif
+        NULL);
     g_object_unref(context);
+#ifdef BRIMP_WPE
+    WPEView *native = webkit_web_view_get_wpe_view(view);
+    wpe_toplevel_resize(wpe_view_get_toplevel(native), 800, 600);
+    wpe_view_set_visible(native, TRUE);
+#else
     GtkWidget *window = gtk_window_new();
-    gtk_window_set_child(GTK_WINDOW(window), view);
+    gtk_window_set_child(GTK_WINDOW(window), GTK_WIDGET(view));
     gtk_window_set_default_size(GTK_WINDOW(window), 800, 600);
     gtk_widget_set_visible(window, TRUE);
+#endif
     g_signal_connect(view, "load-changed", G_CALLBACK(loaded), NULL);
     g_signal_connect(view, "load-failed", G_CALLBACK(failed), NULL);
     g_signal_connect(view, "authenticate", G_CALLBACK(authenticate), NULL);
@@ -155,7 +181,12 @@ int main(int argc, char **argv)
     g_timeout_add_seconds(45, timed_out, NULL);
     webkit_web_view_load_uri(WEBKIT_WEB_VIEW(view), argv[1]);
     g_main_loop_run(loop);
+#ifdef BRIMP_WPE
+    g_object_unref(view);
+    g_object_unref(display);
+#else
     gtk_window_destroy(GTK_WINDOW(window));
+#endif
     g_object_unref(session);
     g_main_loop_unref(loop);
     g_free(script);

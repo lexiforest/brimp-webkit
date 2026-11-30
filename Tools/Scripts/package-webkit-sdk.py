@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
-"""Package a macOS WebKit or Linux WebKitGTK SDK."""
+"""Package a macOS WebKit or Linux GTK/WPE SDK."""
 
 import argparse
 import hashlib
 import json
 import os
 import plistlib
+import platform
 import shutil
 import subprocess
 import sys
@@ -184,6 +185,14 @@ LINUX_REQUIRED_FILES = (
     "lib/pkgconfig/webkitgtk-6.0.pc",
     "lib/pkgconfig/javascriptcoregtk-6.0.pc",
 )
+WPE_REQUIRED_FILES = (
+    "lib/libWPEWebKit-2.0.so",
+    "lib/wpe-webkit-2.0/injected-bundle/libWPEInjectedBundle.so",
+    "libexec/wpe-webkit-2.0/WPEWebProcess",
+    "libexec/wpe-webkit-2.0/WPENetworkProcess",
+    "include/wpe-webkit-2.0/wpe/webkit.h",
+    "lib/pkgconfig/wpe-webkit-2.0.pc",
+)
 CURL_LICENSES = {
     "boringssl": "LICENSE",
     "brotli": "LICENSE",
@@ -197,8 +206,8 @@ CURL_LICENSES = {
 }
 
 
-def package_linux(root, installed, output, curl_build, curl_source, tag, commit):
-    for name in LINUX_REQUIRED_FILES:
+def package_linux(root, installed, output, curl_build, curl_source, tag, commit, port="gtk"):
+    for name in (WPE_REQUIRED_FILES if port == "wpe" else LINUX_REQUIRED_FILES):
         if not (installed / name).is_file():
             raise RuntimeError(f"Missing Linux SDK file: {name}")
     validate_links(installed)
@@ -219,7 +228,8 @@ def package_linux(root, installed, output, curl_build, curl_source, tag, commit)
         "tag": tag,
         "commit": commit,
         "target": "x86_64-linux-gnu",
-        "build_os": "ubuntu-24.04",
+        "build_os": "{ID}-{VERSION_ID}".format(**platform.freedesktop_os_release()),
+        "port": port,
         "install_prefix": str(installed),
         "runtime_layout_version": 1,
         "curl_impersonate_commit": curl_commit,
@@ -228,23 +238,24 @@ def package_linux(root, installed, output, curl_build, curl_source, tag, commit)
     (output / "BUILD-INFO.txt").write_text(
         "".join(f"{key}={value}\n" for key, value in metadata.items())
     )
-    (output / "README.md").write_text(f"""# WebKitGTK Linux x64 SDK
+    api = "wpe-webkit-2.0" if port == "wpe" else "webkitgtk-6.0"
+    (output / "README.md").write_text(f"""# WebKit {port.upper()} Linux x64 SDK
 
-Built for Ubuntu 24.04 x86_64 with curl-impersonate and private static BoringSSL.
+Built on {metadata["build_os"]} x86_64 with curl-impersonate and private static BoringSSL.
 The development pkg-config files use `{installed}`. Runtime consumers may relocate
-this SDK: set WEBKIT_EXEC_PATH to its libexec/webkitgtk-6.0 directory,
-WEBKIT_INJECTED_BUNDLE_PATH to lib/webkitgtk-6.0/injected-bundle, and
+this SDK: set WEBKIT_EXEC_PATH to its libexec/{api} directory,
+WEBKIT_INJECTED_BUNDLE_PATH to lib/{api}/injected-bundle, and
 LD_LIBRARY_PATH to lib. Add the runtime root read-only to the WebKit context
 sandbox before creating pages. Keep the browser sandbox enabled.
 
-System dependencies are not bundled. On Ubuntu 24.04, install
-`libwebkitgtk-6.0-4`, `libwebkitgtk-6.0-dev`, `bubblewrap` and `xdg-dbus-proxy`
-to obtain the runtime and development dependencies. Select this SDK explicitly:
+System dependencies are not bundled. Install the matching distribution WebKit
+port development dependencies, `bubblewrap` and `xdg-dbus-proxy`.
+Select this SDK explicitly:
 
 ```sh
 export PKG_CONFIG_PATH={installed}/lib/pkgconfig
 export LD_LIBRARY_PATH={installed}/lib
-pkg-config --cflags --libs webkitgtk-6.0
+pkg-config --cflags --libs {api}
 ```
 
 Scope these environment settings to your embedding application. The system
@@ -267,6 +278,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--build-dir", required=True, type=Path)
     parser.add_argument("--platform", choices=("macos", "linux"), default="macos")
+    parser.add_argument("--port", choices=("gtk", "wpe"), default="gtk")
     parser.add_argument("--curl-build-dir", type=Path)
     parser.add_argument("--curl-source-dir", type=Path)
     parser.add_argument("--output-dir", required=True, type=Path)
@@ -281,12 +293,12 @@ def main():
         if sys.platform != "linux":
             parser.error("Linux SDK packaging requires Linux")
         header = subprocess.check_output(
-            ["readelf", "-h", str(args.build_dir / "lib/libwebkitgtk-6.0.so")],
+            ["readelf", "-h", str(args.build_dir / ("lib/libWPEWebKit-2.0.so" if args.port == "wpe" else "lib/libwebkitgtk-6.0.so"))],
             text=True,
             env={**os.environ, "LC_ALL": "C"},
         )
         if "Advanced Micro Devices X86-64" not in header:
-            parser.error("Expected x86_64 WebKitGTK")
+            parser.error("Expected x86_64 WebKit")
         package_linux(
             Path(__file__).resolve().parents[2],
             args.build_dir.resolve(),
@@ -295,6 +307,7 @@ def main():
             args.curl_source_dir.resolve(),
             args.tag,
             args.commit,
+            args.port,
         )
         print(args.output_dir)
         return

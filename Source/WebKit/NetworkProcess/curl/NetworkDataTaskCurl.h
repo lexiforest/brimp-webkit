@@ -110,7 +110,7 @@ private:
 
     RefPtr<WebCore::CurlRequest> m_curlRequest;
     WebCore::ResourceResponse m_response;
-#if PLATFORM(GTK)
+#if USE(GLIB)
     URL m_proxyURL;
     URL m_proxyCredentialURL;
     WebCore::Credential m_proxyCredential;

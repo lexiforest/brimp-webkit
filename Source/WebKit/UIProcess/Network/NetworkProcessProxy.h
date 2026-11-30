@@ -453,7 +453,7 @@ private:
 
     void processAuthenticationChallenge(PAL::SessionID, Ref<AuthenticationChallengeProxy>&&);
 
-#if USE(SOUP) || PLATFORM(GTK)
+#if USE(SOUP) || USE(GLIB)
     void didExceedMemoryLimit();
 #endif
 

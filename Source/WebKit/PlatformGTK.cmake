@@ -2,16 +2,7 @@ include(GLibMacros)
 include(InspectorGResources.cmake)
 include(ModernMediaControlsGResources.cmake)
 include(Platform/Skia.cmake)
-include(Platform/Curl.cmake)
-# Retain GLib's cache I/O on the GTK port.
-list(REMOVE_ITEM WebKit_SOURCES
-    NetworkProcess/cache/NetworkCacheDataCurl.cpp
-    NetworkProcess/cache/NetworkCacheIOChannelCurl.cpp
-    UIProcess/WebsiteData/curl/WebsiteDataStoreCurl.cpp
-    UIProcess/API/C/curl/WKWebsiteDataStoreRefCurl.cpp
-)
-list(APPEND WebKit_SOURCES UIProcess/WebsiteData/soup/WebsiteDataStoreSoup.cpp)
-list(REMOVE_ITEM WebKit_PUBLIC_FRAMEWORK_HEADERS UIProcess/API/C/curl/WKWebsiteDataStoreRefCurl.h)
+include(Platform/CurlGLib.cmake)
 
 if (ENABLE_PDFJS)
     include(PdfJSGResources.cmake)

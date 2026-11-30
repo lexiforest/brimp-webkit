@@ -29,7 +29,7 @@
 
 #include <WebCore/ResourceRequestBase.h>
 
-#if PLATFORM(GTK)
+#if USE(GLIB)
 #include <libsoup/soup.h>
 #include <wtf/glib/GRefPtr.h>
 #endif
@@ -69,7 +69,7 @@ public:
 
     WEBCORE_EXPORT void updateFromDelegatePreservingOldProperties(const ResourceRequest&);
 
-#if PLATFORM(GTK)
+#if USE(GLIB)
     WEBCORE_EXPORT GRefPtr<GInputStream> createBodyStream() const;
     WEBCORE_EXPORT void updateSoupMessageHeaders(SoupMessageHeaders*) const;
     WEBCORE_EXPORT void updateFromSoupMessageHeaders(SoupMessageHeaders*);

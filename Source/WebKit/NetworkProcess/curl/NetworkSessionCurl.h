@@ -28,7 +28,7 @@
 #include "AuthenticationChallengeDisposition.h"
 #include "NetworkSession.h"
 
-#if PLATFORM(GTK)
+#if USE(GLIB)
 #include "SoupCookiePersistentStorageType.h"
 #include <WebCore/SoupNetworkProxySettings.h>
 #include <WebCore/CertificateInfo.h>
@@ -52,7 +52,7 @@ public:
     ~NetworkSessionCurl();
 
     void clearAlternativeServices(WallTime) override;
-#if PLATFORM(GTK)
+#if USE(GLIB)
     void setIgnoreTLSErrors(bool value) { m_ignoreTLSErrors = value; }
     bool ignoreTLSErrors() const { return m_ignoreTLSErrors; }
     void setProxySettings(const WebCore::SoupNetworkProxySettings&);
@@ -66,7 +66,7 @@ public:
     void didReceiveChallenge(WebSocketTask&, WebCore::AuthenticationChallenge&&, CompletionHandler<void(WebKit::AuthenticationChallengeDisposition, const WebCore::Credential&)>&&);
 
 private:
-#if PLATFORM(GTK)
+#if USE(GLIB)
     bool m_ignoreTLSErrors { false };
     GRefPtr<GProxyResolver> m_proxyResolver;
     HashMap<String, WebCore::CertificateInfo::Certificate> m_allowedCertificates;

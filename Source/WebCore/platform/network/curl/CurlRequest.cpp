@@ -192,7 +192,7 @@ CURL* CurlRequest::setupTransfer()
     m_curlHandle = makeUnique<CurlHandle>();
 
     m_curlHandle->setURL(m_request.url(), m_localhostAlias);
-#if PLATFORM(GTK)
+#if USE(GLIB)
     // Resolve on the curl worker, never block the UI/network main loop.
     if (!m_curlHandle->applyProxyResolver(m_proxyResolver.get(), m_proxyCredentialURL, m_proxyUser, m_proxyPassword))
         return nullptr;
@@ -338,7 +338,7 @@ size_t CurlRequest::didReceiveHeader(String&& header)
     if (auto version = m_curlHandle->getHttpVersion())
         m_response.httpVersion = *version;
 
-#if !PLATFORM(GTK)
+#if !USE(GLIB)
     if (m_response.availableProxyAuth)
         CurlContext::singleton().setProxyAuthMethod(m_response.availableProxyAuth);
 #endif

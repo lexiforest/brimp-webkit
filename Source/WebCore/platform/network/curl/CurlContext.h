@@ -45,7 +45,7 @@
 
 #include <curl/curl.h>
 
-#if PLATFORM(GTK)
+#if USE(GLIB)
 #include <gio/gio.h>
 #include <wtf/glib/GRefPtr.h>
 #endif
@@ -295,7 +295,7 @@ public:
     void setSslECCurves(const char*);
 
     void enableProxyIfExists();
-#if PLATFORM(GTK)
+#if USE(GLIB)
     bool applyProxyResolver(GProxyResolver*, const URL& credentialURL = { }, const String& user = { }, const String& password = { });
 #endif
 
@@ -351,7 +351,7 @@ private:
     char m_errorBuffer[CURL_ERROR_SIZE] { };
 
     URL m_url;
-#if PLATFORM(GTK)
+#if USE(GLIB)
     URL m_proxyURL;
 #endif
     CurlSList m_localhostAlias;

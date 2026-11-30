@@ -37,7 +37,7 @@
 #include <wtf/Vector.h>
 #include <wtf/text/WTFString.h>
 
-#if USE(SOUP) || PLATFORM(GTK)
+#if USE(SOUP) || USE(GLIB)
 #include <WebCore/HTTPCookieAcceptPolicy.h>
 #include <wtf/MemoryPressureHandler.h>
 #endif
@@ -70,7 +70,7 @@ struct NetworkProcessCreationParameters {
     String containerTemporaryDirectory;
 #endif
 
-#if USE(SOUP) || PLATFORM(GTK)
+#if USE(SOUP) || USE(GLIB)
     WebCore::HTTPCookieAcceptPolicy cookieAcceptPolicy { WebCore::HTTPCookieAcceptPolicy::AlwaysAccept };
     Vector<String> languages;
     std::optional<MemoryPressureHandler::Configuration> memoryPressureHandlerConfiguration;

@@ -1,9 +1,9 @@
 # Linux WebKit networking development
 
 This directory contains the Linux build recipe and browser tests for the
-WebKitGTK curl-impersonate port in this WebKit repository. The first
-Linux transport implementation builds and passes all 15 browser tests on
-Ubuntu 26.04 x64, running as an unprivileged user with sandboxing enabled.
+GTK and WPE curl-impersonate ports in this WebKit repository. The WPE 2.0
+headless build passes all 16 browser tests on Ubuntu 26.04 x64, including after
+SDK relocation, running as an unprivileged user with sandboxing enabled.
 
 The development machine uses Ubuntu 26.04 x64. Install the distribution's
 `webkit2gtk` source build dependencies (enable matching `deb-src` repositories
@@ -21,9 +21,9 @@ The recipe pins curl-impersonate v2.3.2 at
 and static libraries, then links those into WebKit with private symbols. It
 does not substitute the system OpenSSL library at the SSL callback boundary.
 The initial transport profile is `safari270`; WebKit retains ownership of HTTP
-headers, cookies and redirects. GTK still exposes libsoup cookie/header data
+headers, cookies and redirects. The GLib APIs expose libsoup cookie/header data
 types, and WebDriver uses Soup for its local command server. Browser HTTP
-transport uses curl. WebCrypto retains GTK's GCrypt implementation.
+transport uses curl. WebCrypto retains the GCrypt implementation.
 
 The initial build disables media, speech, gamepads, documentation and
 introspection to focus on browser networking. It preserves the normal browser
@@ -58,7 +58,7 @@ bash Tools/Scripts/linux-webkit/test.sh /path/to/build-workspace/sdk/webkit-curl
 ```
 
 The test runner compiles the embedding consumer, verifies the loaded WebKit
-library's location and starts pytest under D-Bus and Xvfb. Additional arguments
+library's location and starts pytest under D-Bus (plus Xvfb for GTK). Additional arguments
 are passed to pytest. The browser sandbox is not disabled by the runner.
 A Bubblewrap preflight reports host sandbox restrictions before running the tests.
 
@@ -114,3 +114,22 @@ contracts live in the adjacent Brimp repository under `tools/webkit/` and
 `python3 tools/webkit/build.py --sdk /opt/brimp/sdk/webkit-curl` from that checkout.
 The tagged workflow packages the engine SDK; pip/npm engine bundles remain
 separate release work.
+
+## WPE headless port
+
+Set `BRIMP_WEBKIT_PORT=wpe` for both `build.sh` and `test.sh`. The SDK and
+build directories are `sdk/webkit-wpe-curl` and `build/webkit-wpe-curl`. WPE
+shares the GTK port's curl-impersonate transport, GLib embedding APIs and
+network regression suite. The modern WPE 2.0 API uses its native headless
+display, without Xvfb or a compositor. Legacy libwpe and Qt APIs are disabled.
+
+```sh
+BRIMP_WEBKIT_PORT=wpe bash Tools/Scripts/linux-webkit/build.sh /path/to/WebKit /path/to/work
+BRIMP_WEBKIT_PORT=wpe bash Tools/Scripts/linux-webkit/test.sh \
+    /path/to/work/sdk/webkit-wpe-curl /path/to/work/sdk/curl-impersonate-2.3.2
+```
+
+Package with `package-webkit-sdk.py --platform linux --port wpe`. The release
+workflow produces `webkit-wpe-v<VERSION>.x86_64-linux-gnu.tar.gz` separately
+from GTK. The adjacent Brimp repository builds the shared GLib protocol host
+with `python3 tools/webkit/build.py --port wpe --sdk <installed-wpe-sdk>`.

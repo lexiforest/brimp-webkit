@@ -7,6 +7,7 @@ include(GLibMacros)
 include(InspectorGResources.cmake)
 include(ModernMediaControlsGResources.cmake)
 include(Platform/Skia.cmake)
+include(Platform/CurlGLib.cmake)
 
 if (ENABLE_PDFJS)
     include(PdfJSGResources.cmake)
@@ -464,6 +465,7 @@ list(APPEND WebKit_PRIVATE_INCLUDE_DIRECTORIES
 )
 
 list(APPEND WebKit_LIBRARIES
+    GLib::GioUnix
     GLib::Module
     Soup3::Soup3
 )

@@ -3,7 +3,7 @@ include(platform/GCrypt.cmake)
 include(platform/GStreamer.cmake)
 include(platform/ImageDecoders.cmake)
 include(platform/Skia.cmake)
-include(platform/Soup.cmake)
+include(platform/CurlGLib.cmake)
 include(platform/TextureMapper.cmake)
 
 if (USE_EXTERNAL_HOLEPUNCH)

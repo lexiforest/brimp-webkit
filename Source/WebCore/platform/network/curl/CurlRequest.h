@@ -36,7 +36,7 @@
 #include <wtf/Noncopyable.h>
 #include <wtf/TZoneMalloc.h>
 
-#if PLATFORM(GTK)
+#if USE(GLIB)
 #include <gio/gio.h>
 #include <wtf/glib/GRefPtr.h>
 #endif
@@ -64,7 +64,7 @@ public:
     }
 
     ~CurlRequest() = default;
-#if PLATFORM(GTK)
+#if USE(GLIB)
     void setProxyResolver(GProxyResolver* resolver) { m_proxyResolver = resolver; }
     void setProxyCredentials(const URL& url, const String& user, const String& password)
     {
@@ -96,7 +96,7 @@ public:
     WEBCORE_EXPORT void completeDidReceiveResponse();
 
 private:
-#if PLATFORM(GTK)
+#if USE(GLIB)
     GRefPtr<GProxyResolver> m_proxyResolver;
     URL m_proxyCredentialURL;
     String m_proxyUser;

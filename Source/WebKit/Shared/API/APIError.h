@@ -81,7 +81,7 @@ public:
     };
     static const WTF::String& webKitPluginErrorDomain();
 
-#if USE(SOUP) || PLATFORM(GTK)
+#if USE(SOUP) || USE(GLIB)
     enum Download {
         Transport = 499,
         CancelledByUser = 400,

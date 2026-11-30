@@ -32,7 +32,6 @@ GPUProcess/media/gstreamer/RemoteMediaPlayerProxyGStreamer.cpp
 
 NetworkProcess/Classifier/WebResourceLoadStatisticsStore.cpp
 
-NetworkProcess/Cookies/soup/WebCookieManagerSoup.cpp
 
 NetworkProcess/NetworkDataTaskDataURL.cpp
 
@@ -44,12 +43,6 @@ NetworkProcess/glib/NetworkMDNSRegisterGLib.cpp
 NetworkProcess/glib/WebKitCachedResolver.cpp
 NetworkProcess/glib/WebKitOverridingResolver.cpp
 
-NetworkProcess/soup/NetworkDataTaskSoup.cpp
-NetworkProcess/soup/NetworkProcessMainSoup.cpp
-NetworkProcess/soup/NetworkProcessSoup.cpp
-NetworkProcess/soup/NetworkSessionSoup.cpp
-NetworkProcess/soup/WebKitDirectoryInputStream.cpp
-NetworkProcess/soup/WebSocketTaskSoup.cpp
 
 NetworkProcess/webrtc/LibWebRTCSocketClient.cpp
 NetworkProcess/webrtc/NetworkRTCMonitor.cpp
@@ -278,7 +271,6 @@ UIProcess/Launcher/libwpe/ProcessProviderLibWPE.cpp
 UIProcess/Notifications/glib/NotificationService.cpp
 
 UIProcess/WebsiteData/glib/WebsiteDataStoreGLib.cpp
-UIProcess/WebsiteData/soup/WebsiteDataStoreSoup.cpp
 
 UIProcess/linux/MemoryPressureMonitor.cpp
 
@@ -329,7 +321,6 @@ WebProcess/Network/webrtc/rice/RiceBackendProxy.cpp
 
 WebProcess/WebCoreSupport/glib/WebEditorClientGLib.cpp
 
-WebProcess/WebCoreSupport/soup/WebFrameNetworkingContext.cpp
 
 WebProcess/WebCoreSupport/wpe/WebDragClientWPE.cpp
 WebProcess/WebCoreSupport/wpe/WebEditorClientWPE.cpp
@@ -346,7 +337,6 @@ WebProcess/WebPage/CoordinatedGraphics/ThreadedCompositor.cpp
 
 WebProcess/WebPage/glib/WebPageGLib.cpp
 
-WebProcess/WebPage/soup/WebCookieCacheSoup.cpp
 
 WebProcess/WebPage/wpe/WebPageWPE.cpp
 

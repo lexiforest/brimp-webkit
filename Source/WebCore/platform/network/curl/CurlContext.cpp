@@ -36,7 +36,7 @@
 #include "HTTPHeaderMap.h"
 #include <NetworkLoadMetrics.h>
 #include <mutex>
-#if PLATFORM(GTK)
+#if USE(GLIB)
 #include <wtf/glib/GUniquePtr.h>
 #endif
 #include <wtf/FileSystem.h>
@@ -321,7 +321,7 @@ CurlHandle::CurlHandle()
     setDnsCacheTimeout(CurlContext::singleton().dnsCacheTimeout());
     setConnectTimeout(CurlContext::singleton().connectTimeout());
 
-#if !PLATFORM(GTK)
+#if !USE(GLIB)
     enableProxyIfExists();
 #endif
 
@@ -647,7 +647,7 @@ void CurlHandle::enableProxyIfExists()
     }
 }
 
-#if PLATFORM(GTK)
+#if USE(GLIB)
 bool CurlHandle::applyProxyResolver(GProxyResolver* resolver, const URL& credentialURL, const String& user, const String& password)
 {
     if (!resolver)
@@ -737,7 +737,7 @@ void CurlHandle::enableConnectionOnly()
 
 std::optional<String> CurlHandle::getProxyUrl()
 {
-#if PLATFORM(GTK)
+#if USE(GLIB)
     return m_proxyURL.isEmpty() ? std::nullopt : std::optional<String>(m_proxyURL.string());
 #else
     auto& proxy = CurlContext::singleton().proxySettings();

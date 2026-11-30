@@ -1,4 +1,4 @@
-"""Exercise a real WebKitGTK browser against local network fixtures.
+"""Exercise a real GLib WebKit browser against local network fixtures.
 
 Run under dbus-run-session and xvfb-run. Set WEBKIT_SMOKE_BINARY to the
 browser-smoke consumer compiled against the build being verified.

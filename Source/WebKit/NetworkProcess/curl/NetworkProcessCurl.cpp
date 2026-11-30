@@ -28,7 +28,7 @@
 
 #include "NetworkCache.h"
 #include "NetworkProcessCreationParameters.h"
-#if PLATFORM(GTK)
+#if USE(GLIB)
 #include "NetworkProcessProxyMessages.h"
 #endif
 #include "NetworkSessionCurl.h"
@@ -45,7 +45,7 @@ using namespace WebCore;
 
 void NetworkProcess::platformInitializeNetworkProcess(const NetworkProcessCreationParameters& parameters)
 {
-#if PLATFORM(GTK)
+#if USE(GLIB)
     if (!parameters.languages.isEmpty())
         userPreferredLanguagesChanged(parameters.languages);
 #if ENABLE(PERIODIC_MEMORY_MONITOR)
@@ -65,7 +65,7 @@ void NetworkProcess::platformInitializeNetworkProcess(const NetworkProcessCreati
 
 void NetworkProcess::allowSpecificHTTPSCertificateForHost(PAL::SessionID sessionID, const CertificateInfo& certificateInfo, const String& host)
 {
-#if PLATFORM(GTK)
+#if USE(GLIB)
     if (auto* session = networkSession(sessionID))
         static_cast<NetworkSessionCurl&>(*session).allowSpecificHTTPSCertificateForHost(certificateInfo, host);
 #else
@@ -87,7 +87,7 @@ void NetworkProcess::platformTerminate()
     notImplemented();
 }
 
-#if !PLATFORM(GTK)
+#if !USE(GLIB)
 void NetworkProcess::setNetworkProxySettings(PAL::SessionID sessionID, WebCore::CurlProxySettings&& settings)
 {
     if (auto* networkStorageSession = storageSession(sessionID))
@@ -97,7 +97,7 @@ void NetworkProcess::setNetworkProxySettings(PAL::SessionID sessionID, WebCore::
 }
 #endif
 
-#if PLATFORM(GTK)
+#if USE(GLIB)
 void NetworkProcess::setNetworkProxySettings(PAL::SessionID id, SoupNetworkProxySettings&& settings)
 {
     if (auto* session = networkSession(id))

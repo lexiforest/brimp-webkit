@@ -71,7 +71,7 @@ const WTF::String& Error::webKitPluginErrorDomain()
 #endif
 }
 
-#if USE(SOUP) || PLATFORM(GTK)
+#if USE(SOUP) || USE(GLIB)
 const WTF::String& Error::webKitDownloadErrorDomain()
 {
     static NeverDestroyed<WTF::String> webKitErrorDomainString(MAKE_STATIC_STRING_IMPL("WebKitDownloadError"));

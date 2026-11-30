@@ -20,7 +20,7 @@
 #pragma once
 
 
-#if USE(SOUP) || PLATFORM(GTK)
+#if USE(SOUP) || USE(GLIB)
 
 #include <libsoup/soup.h>
 #include <wtf/Platform.h>

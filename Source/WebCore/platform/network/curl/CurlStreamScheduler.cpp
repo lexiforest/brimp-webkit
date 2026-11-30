@@ -45,7 +45,7 @@ CurlStreamScheduler::~CurlStreamScheduler()
 }
 
 CurlStreamID CurlStreamScheduler::createStream(const URL& url, CurlStream::Client& client, CurlStream::ServerTrustEvaluation serverTrustEvaluation, CurlStream::LocalhostAlias localhostAlias
-#if PLATFORM(GTK)
+#if USE(GLIB)
     , GRefPtr<GProxyResolver> proxyResolver
 #endif
 )
@@ -60,12 +60,12 @@ CurlStreamID CurlStreamScheduler::createStream(const URL& url, CurlStream::Clien
     m_clientList.add(streamID, &client);
 
     callOnWorkerThread([this, streamID, url = url.isolatedCopy(), serverTrustEvaluation, localhostAlias
-#if PLATFORM(GTK)
+#if USE(GLIB)
         , proxyResolver = WTF::move(proxyResolver)
 #endif
     ]() mutable {
         m_streamList.add(streamID, CurlStream::create(*this, streamID, WTF::move(url), serverTrustEvaluation, localhostAlias
-#if PLATFORM(GTK)
+#if USE(GLIB)
             , WTF::move(proxyResolver)
 #endif
         ));

@@ -45,7 +45,7 @@ public:
     virtual ~CurlStreamScheduler();
 
     WEBCORE_EXPORT CurlStreamID createStream(const URL&, CurlStream::Client&, CurlStream::ServerTrustEvaluation, CurlStream::LocalhostAlias
-#if PLATFORM(GTK)
+#if USE(GLIB)
         , GRefPtr<GProxyResolver> = nullptr
 #endif
     );

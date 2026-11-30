@@ -33,7 +33,7 @@
 #include <wtf/persistence/PersistentDecoder.h>
 #include <wtf/persistence/PersistentEncoder.h>
 
-#if PLATFORM(GTK)
+#if USE(GLIB)
 #include <gio/gio.h>
 #include <wtf/glib/GRefPtr.h>
 #endif
@@ -67,7 +67,7 @@ public:
     {
         return a.m_verificationError == b.m_verificationError && a.m_certificateChain == b.m_certificateChain;
     }
-#if PLATFORM(GTK)
+#if USE(GLIB)
     WEBCORE_EXPORT CertificateInfo(GTlsCertificate*, GTlsCertificateFlags);
     WEBCORE_EXPORT const GRefPtr<GTlsCertificate>& certificate() const;
     WEBCORE_EXPORT GTlsCertificateFlags tlsErrors() const;
@@ -76,7 +76,7 @@ public:
 private:
     int m_verificationError { 0 };
     CertificateChain m_certificateChain;
-#if PLATFORM(GTK)
+#if USE(GLIB)
     mutable GRefPtr<GTlsCertificate> m_glibCertificate;
 #endif
 };

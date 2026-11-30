@@ -62,7 +62,7 @@ public:
     ErrorRecoveryMethod errorRecoveryMethod() const { return ErrorRecoveryMethod::NoRecovery; }
 
     void setCertificateInfo(CertificateInfo&& info) { m_certificateInfo = WTF::move(info); }
-#if PLATFORM(GTK)
+#if USE(GLIB)
     GTlsCertificateFlags tlsErrors() const { return m_certificateInfo.tlsErrors(); }
     GTlsCertificate* certificate() const { return m_certificateInfo.certificate().get(); }
 #endif

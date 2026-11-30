@@ -62,12 +62,12 @@ WebSocketTask::WebSocketTask(NetworkSocketChannel& channel, WebPageProxyIdentifi
         localhostAlias = WebCore::CurlStream::LocalhostAlias::Enable;
 
     auto trust = WebCore::CurlStream::ServerTrustEvaluation::Enable;
-#if PLATFORM(GTK)
+#if USE(GLIB)
     if (networkSession() && networkSession()->ignoreTLSErrors())
         trust = WebCore::CurlStream::ServerTrustEvaluation::Disable;
 #endif
     m_streamID = m_scheduler.createStream(request.url(), *this, trust, localhostAlias
-#if PLATFORM(GTK)
+#if USE(GLIB)
         , networkSession() ? networkSession()->proxyResolver() : nullptr
 #endif
     );
@@ -270,7 +270,7 @@ void WebSocketTask::didFail(WebCore::CurlStreamID, CURLcode errorCode, WebCore::
     if (errorCode == CURLE_PEER_FAILED_VERIFICATION && networkSession()) {
         RELEASE_ASSERT(m_state == State::Connecting);
         destructStream();
-#if PLATFORM(GTK)
+#if USE(GLIB)
         if (networkSession()->isCertificateAllowed(certificateInfo, m_request.url().host().toString())) {
             reconnectWithoutServerTrustEvaluation();
             return;
@@ -292,7 +292,7 @@ void WebSocketTask::reconnectWithoutServerTrustEvaluation()
         localhostAlias = WebCore::CurlStream::LocalhostAlias::Enable;
 
     m_streamID = m_scheduler.createStream(m_request.url(), *this, WebCore::CurlStream::ServerTrustEvaluation::Disable, localhostAlias
-#if PLATFORM(GTK)
+#if USE(GLIB)
         , networkSession() ? networkSession()->proxyResolver() : nullptr
 #endif
     );

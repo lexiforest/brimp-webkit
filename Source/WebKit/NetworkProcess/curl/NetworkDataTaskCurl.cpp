@@ -25,7 +25,7 @@
 
 #include "config.h"
 #include "NetworkDataTaskCurl.h"
-#if PLATFORM(GTK)
+#if USE(GLIB)
 #include "NetworkSessionCurl.h"
 #endif
 
@@ -143,7 +143,7 @@ Ref<CurlRequest> NetworkDataTaskCurl::createCurlRequest(ResourceRequest&& reques
     // Then, NetworkDataTaskCurl::resume() will be called and communication resumes.
     const auto captureMetrics = shouldCaptureExtraNetworkLoadMetrics() ? CurlRequest::CaptureNetworkLoadMetrics::Extended : CurlRequest::CaptureNetworkLoadMetrics::Basic;
     auto curlRequest = CurlRequest::create(request, *this, captureMetrics);
-#if PLATFORM(GTK)
+#if USE(GLIB)
     auto& session = static_cast<NetworkSessionCurl&>(*m_session);
     curlRequest->setProxyResolver(session.proxyResolver());
     curlRequest->setProxyCredentials(m_proxyCredentialURL, m_proxyCredential.user(), m_proxyCredential.password());
@@ -173,7 +173,7 @@ void NetworkDataTaskCurl::curlDidReceiveResponse(CurlRequest& request, CurlRespo
         return;
 
     m_response = ResourceResponse(receivedResponse);
-#if PLATFORM(GTK)
+#if USE(GLIB)
     m_proxyURL = receivedResponse.proxyUrl;
 #endif
 
@@ -252,7 +252,7 @@ void NetworkDataTaskCurl::curlDidFailWithError(CurlRequest& request, ResourceErr
 
     resourceError.setCertificateInfo(certificateInfo.isolatedCopy());
     if (resourceError.isCertificationVerificationError()) {
-#if PLATFORM(GTK)
+#if USE(GLIB)
         auto& session = static_cast<NetworkSessionCurl&>(*m_session);
         if (session.isCertificateAllowed(certificateInfo, request.resourceRequest().url().host().toString())) {
             restartWithCredential(AuthenticationChallenge(request.resourceRequest().url(), certificateInfo, resourceError).protectionSpace(), { });
@@ -513,7 +513,7 @@ void NetworkDataTaskCurl::tryProxyAuthentication(WebCore::AuthenticationChalleng
         }
 
         if (disposition == AuthenticationChallengeDisposition::UseCredential && !credential.isEmpty()) {
-#if PLATFORM(GTK)
+#if USE(GLIB)
             m_proxyCredentialURL = m_proxyURL;
             m_proxyCredential = credential;
 #else
